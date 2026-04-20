@@ -9,9 +9,8 @@ namespace MyChat.Desktop.ViewModels
 {
     public partial class LoginViewModel : ViewModelBase
     {
-        // ★★★ 新增：服务器 IP 属性 ★★★
         [ObservableProperty]
-        private string _serverIp = "127.0.0.1"; // 默认值
+        private string _serverIp = "127.0.0.1";
 
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
@@ -21,8 +20,9 @@ namespace MyChat.Desktop.ViewModels
         [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
         private string _password = "";
 
+        // ★ 加了一个默认值，用来验证 UI 绑定是否生效
         [ObservableProperty]
-        private string _statusMessage = "准备就绪";
+        private string _statusMessage = "👉 等待输入账号密码";
 
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
@@ -41,12 +41,12 @@ namespace MyChat.Desktop.ViewModels
             IsBusy = false;
             if (success)
             {
-                StatusMessage = "登录成功，正在跳转...";
+                StatusMessage = "✅ 登录成功，正在跳转...";
                 Task.Delay(500).ContinueWith(_ => Dispatcher.UIThread.InvokeAsync(() => LoginSuccess?.Invoke()));
             }
             else
             {
-                StatusMessage = $"登录失败: {msg}";
+                StatusMessage = string.IsNullOrEmpty(msg) ? "⚠️ 账号或密码不正确" : $"⚠️ {msg}";
             }
         }
 
@@ -61,27 +61,19 @@ namespace MyChat.Desktop.ViewModels
 
             if (string.IsNullOrWhiteSpace(Account) || string.IsNullOrWhiteSpace(Password))
             {
-                StatusMessage = "请输入账号和密码";
-                return;
-            }
-
-            // 简单校验 IP
-            if (string.IsNullOrWhiteSpace(ServerIp))
-            {
-                StatusMessage = "请输入服务器IP地址";
+                StatusMessage = "⚠️ 请输入账号和密码";
                 return;
             }
 
             try
             {
                 IsBusy = true;
-                StatusMessage = $"正在连接到 {ServerIp}:5555 ..."; // 提示语也改一下
+                StatusMessage = $"⏳ 正在连接到 {ServerIp}:5555 ...";
 
                 bool connected = await Task.Run(() =>
                 {
                     try
                     {
-                        // ★★★ 关键修复：端口必须和服务端一致 (5555) ★★★
                         return ChatClient.Instance.ConnectAsync(ServerIp, 5555).Result;
                     }
                     catch { return false; }
@@ -89,38 +81,39 @@ namespace MyChat.Desktop.ViewModels
 
                 if (!connected)
                 {
-                    StatusMessage = "无法连接服务器，请检查IP/端口/防火墙";
+                    StatusMessage = "⚠️ 无法连接服务器，请检查网络配置";
                     IsBusy = false;
                     return;
                 }
 
-                StatusMessage = "正在验证身份...";
+                StatusMessage = "⏳ 正在验证身份...";
                 ChatClient.Instance.Login(Account, Password);
             }
             catch (Exception ex)
             {
+                StatusMessage = $"⚠️ 系统异常: {ex.Message}";
                 IsBusy = false;
-                StatusMessage = $"错误: {ex.Message}";
             }
         }
 
         [RelayCommand]
         private void GoToRegister()
         {
-            StatusMessage = "";
+            ResetState();
             RequestRegister?.Invoke();
         }
 
         [RelayCommand]
         private void GoToForgetPassword()
         {
+            ResetState();
             RequestForgetPassword?.Invoke();
         }
 
         public void ResetState()
         {
             IsBusy = false;
-            StatusMessage = "请登录";
+            StatusMessage = "👉 等待输入账号密码";
         }
     }
 }

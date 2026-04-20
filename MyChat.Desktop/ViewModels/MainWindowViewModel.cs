@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using MyChat.Protocol;
 using MyChat.Client.Core;
 using Avalonia.Threading;
+using System;
 
 namespace MyChat.Desktop.ViewModels
 {

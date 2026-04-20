@@ -15,9 +15,9 @@ namespace MyChat.Server.Service // 注意命名空间，保持和原来一致
         private static readonly HttpClient _httpClient = new HttpClient();
 
         // 您的 API Key
-        private const string ApiKey = "sk-xafpxciyjwlftzpiitduepomhpgltcdvmmqvljdxrgiynpfl";
+        private const string ApiKey = "sk-MdShrePHDrRYLi9CEknFy7Z0VcwoaAfeCOffgx4lohIoG7Wj";
         // API 地址
-        private const string ApiUrl = "https://api.siliconflow.cn/v1/chat/completions";
+        private const string ApiUrl = "https://api.moonshot.cn/v1/chat/completions";
 
         private AIService() { }
 
@@ -34,7 +34,7 @@ namespace MyChat.Server.Service // 注意命名空间，保持和原来一致
             try
             {
                 // 模型名称 (Qwen2.5-7B 速度快，适合流式演示)
-                string modelName = "Qwen/Qwen2.5-7B-Instruct";
+                string modelName = "moonshot-v1-8k";
 
                 var requestData = new
                 {

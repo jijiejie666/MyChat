@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text; // ★新增：用于 StringBuilder
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyChat.Client.Core;
@@ -18,6 +19,7 @@ using System.Runtime.InteropServices;
 using Avalonia.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Data.Converters;
+using MyChat.Protocol.Helper;
 
 namespace MyChat.Desktop.ViewModels
 {
@@ -242,6 +244,17 @@ namespace MyChat.Desktop.ViewModels
                 }
 
                 string conversationId = netMsg.IsGroup ? netMsg.ReceiverId : netMsg.SenderId;
+                // 如果收到的是 AI (9999) 的回复，并且我们刚刚请求了摘要
+                if (netMsg.SenderId == "9999" && !string.IsNullOrEmpty(_summaryTargetId))
+                {
+                    // 只要当前选中的不是专门的AI聊天窗口，就把消息强行路由到请求摘要的群/私聊中
+                    if (SelectedContact?.Id != "9999")
+                    {
+                        conversationId = _summaryTargetId;
+                        netMsg.SenderName = "✨ AI 摘要助手"; // 顺便改个炫酷的名字
+                    }
+                }
+                // ★★★ 拦截逻辑结束 ★★★
                 var contact = Contacts.FirstOrDefault(c => c.Id == conversationId);
 
                 if (contact == null) return;
@@ -758,5 +771,36 @@ namespace MyChat.Desktop.ViewModels
             }
         }
 
+        // ★★★ 新增：AI智能摘要核心逻辑 ★★★
+        // 在 SummarizeChat 方法上方加一个变量，用来记住我们是在哪个窗口点击的“摘要”
+        private string _summaryTargetId = null;
+
+        [RelayCommand]
+        private void SummarizeChat()
+        {
+            // 如果没选人或者聊天记录太少，无需总结
+            if (SelectedContact == null || Messages.Count < 3) return;
+
+            var recentMessages = Messages.TakeLast(30).ToList();
+            StringBuilder contextBuilder = new StringBuilder();
+
+            foreach (var msg in recentMessages)
+            {
+                // 排除掉之前的 AI 摘要气泡和非文本消息，只提取真实聊天内容
+                if (msg.Type == MsgType.Text && msg.SenderName != "✨ AI 摘要助手")
+                {
+                    contextBuilder.AppendLine($"[{msg.SenderName}]: {msg.Content}");
+                }
+            }
+
+            // 构造发送给大模型的 Prompt 提示词
+            string prompt = $"你是一个高效的即时通讯总结助手。请根据以下聊天记录，提取核心讨论点、最终结论和待办事项。要求语言极度精炼，使用 Markdown 格式（如加粗、列表）：\n\n{contextBuilder.ToString()}";
+
+            // 1. 记录当前正在请求摘要的会话 ID（非常关键）
+            _summaryTargetId = SelectedContact.Id;
+
+            // 2. 直接复用你现成的 SendChat 方法发给 AI 机器人 (ID: 9999)
+            ChatClient.Instance.SendChat("9999", prompt, MsgType.Text, false);
+        }
     }
 }
